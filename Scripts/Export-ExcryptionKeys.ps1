@@ -100,10 +100,11 @@ function Export-EncryptionKeys
         # Get encryption info from detection.xml and build encryptionInfo object
 
         $encryptionInfo = @{}
-        $encryptionInfo.encryptionKey = $DetectionXML.ApplicationInfo.EncryptionInfo.EncryptionKey
-        $encryptionInfo.macKey = $DetectionXML.ApplicationInfo.EncryptionInfo.macKey
-        $encryptionInfo.initializationVector = $DetectionXML.ApplicationInfo.EncryptionInfo.initializationVector
-        $encryptionInfo.mac = $DetectionXML.ApplicationInfo.EncryptionInfo.mac
+        # Encryption keys are encrypted with DPAPI for the current user and machine
+        $encryptionInfo.encryptionKey = $DetectionXML.ApplicationInfo.EncryptionInfo.EncryptionKey | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
+        $encryptionInfo.macKey = $DetectionXML.ApplicationInfo.EncryptionInfo.macKey | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
+        $encryptionInfo.initializationVector = $DetectionXML.ApplicationInfo.EncryptionInfo.initializationVector | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
+        $encryptionInfo.mac = $DetectionXML.ApplicationInfo.EncryptionInfo.mac | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
         $encryptionInfo.profileIdentifier = "ProfileVersion1"
         $encryptionInfo.fileDigest = $DetectionXML.ApplicationInfo.EncryptionInfo.fileDigest
         $encryptionInfo.fileDigestAlgorithm = $DetectionXML.ApplicationInfo.EncryptionInfo.fileDigestAlgorithm
@@ -146,7 +147,7 @@ function Export-EncryptionKeys
 
         $fileName = $exportFolder + "\$($fileInfo.BaseName)_$($DetectionXML.ApplicationInfo.UnencryptedContentSize).json"
 
-        Write-Host "Save encryption for $($fileInfo.BaseName) file $fileName"
+        Write-Host "Save encryption (encrypted) for $($fileInfo.BaseName) file $fileName"
         $json | Out-File -FilePath $fileName -Force -Encoding utf8
     }
 

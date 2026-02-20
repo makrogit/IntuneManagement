@@ -2450,6 +2450,14 @@ function local:Start-ImportApp
     {
         if($fileEncryptionInfo)
         {
+            if($fileEncryptionInfo.fileEncryptionInfo)
+            {
+                # Encryption keys are encrypted with DPAPI for the current user and machine
+                $fileEncryptionInfo.fileEncryptionInfo.encryptionKey = $fileEncryptionInfo.fileEncryptionInfo.encryptionKey | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
+                $fileEncryptionInfo.fileEncryptionInfo.macKey = $fileEncryptionInfo.fileEncryptionInfo.macKey | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
+                $fileEncryptionInfo.fileEncryptionInfo.initializationVector = $fileEncryptionInfo.fileEncryptionInfo.initializationVector | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
+                $fileEncryptionInfo.fileEncryptionInfo.mac = $fileEncryptionInfo.fileEncryptionInfo.mac | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
+            }
             $jsonEncryptionInfo = $fileEncryptionInfo | ConvertTo-Json -Depth 10
             
             $pkgPath = Get-SettingValue "EMIntuneAppDownloadFolder" (Get-SettingValue "EMIntuneAppPackages")
@@ -2602,7 +2610,9 @@ function Add-DetailExtensionApplications
                         $encryptionInfo = $encryptionInfo.fileEncryptionInfo
                     }
                     $destination = $pkgPath + "\$($obj.FileName)"
-                    Start-DecryptFile $dlgSave.Filename $destination $encryptionInfo.encryptionKey $encryptionInfo.initializationVector
+                    $encryptionKey = local:Get-Plaintext $encryptionInfo.encryptionKey
+                    $initializationVector = local:Get-Plaintext $encryptionInfo.initializationVector
+                    Start-DecryptFile $dlgSave.Filename $destination $encryptionKey $initializationVector
                     try { [IO.File]::Delete($dlgSave.Filename) }
                     catch {
                         Write-LogError "Failed to delete exported encrypted file" $_.Exception
@@ -2623,6 +2633,18 @@ function Add-DetailExtensionApplications
     { 
         $tmp.Children.Insert($index, $btnDownload)
     }    
+}
+
+function local:Get-Plaintext
+{
+    param($secret)
+    if (-not $secret) { return $secret }
+    try {
+        $ss = $secret | ConvertTo-SecureString -ErrorAction SilentlyContinue
+        return (New-Object System.Net.NetworkCredential("", $ss)).Password
+    } catch {
+        return $secret
+    }
 }
 
 function Find-AppEncryptionFile
@@ -2757,7 +2779,9 @@ function Start-PostExportApplications
                         $encryptionInfo = $encryptionInfo.fileEncryptionInfo
                     }                    
                     $destination = $pkgPath + "\$($obj.FileName)"
-                    Start-DecryptFile $exportFile $destination $encryptionInfo.encryptionKey $encryptionInfo.initializationVector
+                    $encryptionKey = local:Get-Plaintext $encryptionInfo.encryptionKey
+                    $initializationVector = local:Get-Plaintext $encryptionInfo.initializationVector
+                    Start-DecryptFile $exportFile $destination $encryptionKey $initializationVector
                 }
 
                 try { [IO.File]::Delete($exportFile) }
